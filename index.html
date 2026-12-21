@@ -15,6 +15,7 @@ body{margin:0;overflow-x:clip;background:#0b2733;color:#eef6f7}
 </style>
 </head>
 <body>
+<script src="firebase-config.js"></script>
 <div id="root"><p id="boot">Opening your planner…</p></div>
 <script>/**
  * @license React
@@ -1374,8 +1375,8 @@ const readGist = async (token, id) => {
   return JSON.parse(txt);
 };
 const fmtTime = (t) => t ? new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
-function useGistSync(st, setSt) {
-  const meta = useRef(readMeta());
+function useGistSync(st, setSt, enabled = true) {
+  const meta = useRef(enabled ? readMeta() : {});
   const lastSent = useRef(null);
   const timer = useRef(null);
   const [status, setStatus] = useState(meta.current.gist ? "idle" : "off");
@@ -1523,6 +1524,187 @@ function useGistSync(st, setSt) {
   };
   return { status, when, err, choice, connect, resolve, disconnect, retry: pull };
 }
+const FB_V = "10.14.1";
+const fbImport = (m) => window.__fbmock ? Promise.resolve(window.__fbmock[m]) : new Function("u", "return import(u)")("https://www.gstatic.com/firebasejs/" + FB_V + "/firebase-" + m + ".js");
+const FB_LS = "modern-life-planner-2027-fb";
+function useFireSync(st, setSt, cfg) {
+  const fb = useRef(null);
+  const ref = useRef(null);
+  const lastSent = useRef(null);
+  const changed = useRef((() => {
+    try {
+      return +localStorage.getItem(FB_LS) || 0;
+    } catch (e) {
+      return 0;
+    }
+  })());
+  const timer = useRef(null);
+  const stRef = useRef(st);
+  stRef.current = st;
+  const unDoc = useRef(() => {
+  });
+  const listen = () => {
+    const f = fb.current;
+    unDoc.current();
+    unDoc.current = f.fs.onSnapshot(ref.current, (snap) => {
+      if (!snap.exists() || snap.metadata.hasPendingWrites) return;
+      const r = snap.data();
+      if ((r.savedAt || 0) > changed.current && r.json !== lastSent.current) apply(r);
+    }, (e) => setErr(say(e)));
+  };
+  const [status, setStatus] = useState(cfg ? "loading" : "off");
+  const [user, setUser] = useState(null);
+  const [when, setWhen] = useState(0);
+  const [err, setErr] = useState("");
+  const [choice, setChoice] = useState(null);
+  const mark = (t) => {
+    changed.current = t;
+    try {
+      localStorage.setItem(FB_LS, String(t));
+    } catch (e) {
+    }
+  };
+  const say = (e) => {
+    const c = e && e.code || "";
+    return /invalid-credential|wrong-password|user-not-found|invalid-email/.test(c) ? "That email and password didn't match the user you added in Firebase." : /too-many-requests/.test(c) ? "Too many tries. Wait a few minutes and try again." : /permission-denied/.test(c) ? "Firebase refused the save. Check the Firestore rules from step 4." : /network|unavailable/.test(c) ? "Couldn't reach Firebase. It will catch up when you're back online." : "Something went wrong with Firebase" + (c ? " (" + c + ")" : "") + ".";
+  };
+  const write = async (data) => {
+    const f = fb.current;
+    if (!f || !ref.current) return;
+    const json = JSON.stringify(data);
+    if (json === lastSent.current) return;
+    const savedAt = changed.current || Date.now();
+    lastSent.current = json;
+    try {
+      await f.fs.setDoc(ref.current, { savedAt, json });
+      setWhen(Date.now());
+      setErr("");
+    } catch (e) {
+      lastSent.current = null;
+      setErr(say(e));
+    }
+  };
+  const apply = (remote) => {
+    lastSent.current = remote.json;
+    mark(remote.savedAt);
+    setSt((s) => Object.assign({}, s, JSON.parse(remote.json)));
+    setWhen(Date.now());
+  };
+  useEffect(() => {
+    if (!cfg) return void 0;
+    let unAuth = () => {
+    }, dead = false;
+    (async () => {
+      try {
+        const [app, auth, fs] = await Promise.all([fbImport("app"), fbImport("auth"), fbImport("firestore")]);
+        if (dead) return;
+        const a = app.initializeApp(cfg, "planner");
+        const au = auth.getAuth(a), db = fs.getFirestore(a);
+        fb.current = { auth, fs, au, db };
+        unAuth = auth.onAuthStateChanged(au, async (u) => {
+          unDoc.current();
+          unDoc.current = () => {
+          };
+          setUser(u || null);
+          if (!u) {
+            ref.current = null;
+            setStatus("signedout");
+            return;
+          }
+          setStatus("busy");
+          ref.current = fs.doc(db, "planners", u.uid);
+          try {
+            const snap = await fs.getDoc(ref.current);
+            const local = JSON.stringify(payloadOf(stRef.current));
+            if (!snap.exists()) {
+              mark(Date.now());
+              await write(payloadOf(stRef.current));
+            } else if (!changed.current) {
+              const r = snap.data();
+              if (r.json !== local) {
+                setChoice(r);
+                setStatus("choose");
+                return;
+              }
+              lastSent.current = r.json;
+              mark(r.savedAt);
+            } else if ((snap.data().savedAt || 0) > changed.current) apply(snap.data());
+            else await write(payloadOf(stRef.current));
+          } catch (e) {
+            setErr(say(e));
+          }
+          setStatus("live");
+          setWhen(Date.now());
+          listen();
+        });
+      } catch (e) {
+        setStatus("broken");
+        setErr("Couldn't load Firebase. Check firebase-config.js in your repo, and your internet.");
+      }
+    })();
+    return () => {
+      dead = true;
+      unAuth();
+      unDoc.current();
+    };
+  }, []);
+  useEffect(() => {
+    if (status !== "live") return void 0;
+    const json = JSON.stringify(payloadOf(st));
+    if (lastSent.current === null) {
+      lastSent.current = json;
+      return void 0;
+    }
+    if (json === lastSent.current) return void 0;
+    mark(Date.now());
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => write(payloadOf(stRef.current)), 300);
+    return () => clearTimeout(timer.current);
+  }, [st, status]);
+  const signIn = async (email, pw) => {
+    const f = fb.current;
+    if (!f) return;
+    setStatus("busy");
+    setErr("");
+    try {
+      await f.auth.signInWithEmailAndPassword(f.au, email, pw);
+    } catch (e) {
+      setErr(say(e));
+      setStatus("signedout");
+    }
+  };
+  const signOut = async () => {
+    const f = fb.current;
+    if (f) await f.auth.signOut(f.au);
+  };
+  const resolve = async (useRemote) => {
+    const r = choice;
+    setChoice(null);
+    if (useRemote) apply(r);
+    else {
+      mark(Date.now());
+      lastSent.current = "";
+      await write(payloadOf(stRef.current));
+    }
+    setStatus("live");
+    listen();
+  };
+  return { status, user, when, err, choice, signIn, signOut, resolve };
+}
+function FireBar({ sync }) {
+  const [open, setOpen] = useState(false);
+  const [em, setEm] = useState("");
+  const [pw, setPw] = useState("");
+  const s = sync.status;
+  const label = s === "live" ? "Live sync on" : s === "busy" || s === "loading" ? "Connecting\u2026" : s === "choose" ? "Pick a copy" : s === "broken" ? "Sync needs a look" : "Sign in to sync";
+  return /* @__PURE__ */ React.createElement("div", { className: "syncbar" }, /* @__PURE__ */ React.createElement("button", { className: cx("syncpill", s === "live" && "on", (s === "broken" || sync.err) && "bad"), "aria-expanded": open || s === "choose", onClick: () => setOpen((o) => !o) }, /* @__PURE__ */ React.createElement("i", null), label), open || s === "choose" ? /* @__PURE__ */ React.createElement("section", { className: "card syncp" }, s === "choose" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("h2", null, "A synced copy already exists"), /* @__PURE__ */ React.createElement("p", { className: "empty" }, "Firebase already has planner data, last saved ", new Date(sync.choice.savedAt).toLocaleString(), ". Which copy should this device keep?"), /* @__PURE__ */ React.createElement("div", { className: "srow" }, /* @__PURE__ */ React.createElement("button", { className: "btn gbtn", style: { "--ac": "var(--gr)" }, onClick: () => sync.resolve(true) }, "Use the synced copy here"), /* @__PURE__ */ React.createElement("button", { className: "btn ghost", onClick: () => sync.resolve(false) }, "Replace it with this device"))) : s === "live" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("h2", null, "Live sync is on"), /* @__PURE__ */ React.createElement("p", { className: "empty" }, "Signed in as ", sync.user && sync.user.email, ". Changes show on your other devices within a second or two while the planner is open there."), sync.err ? /* @__PURE__ */ React.createElement("p", { className: "serr" }, sync.err) : null, /* @__PURE__ */ React.createElement("div", { className: "srow" }, /* @__PURE__ */ React.createElement("button", { className: "btn ghost", onClick: sync.signOut }, "Sign out on this device"))) : s === "broken" ? /* @__PURE__ */ React.createElement("p", { className: "serr" }, sync.err) : /* @__PURE__ */ React.createElement("form", { onSubmit: (e) => {
+    e.preventDefault();
+    if (em.trim() && pw) {
+      sync.signIn(em.trim(), pw);
+      setPw("");
+    }
+  } }, /* @__PURE__ */ React.createElement("h2", null, "Sign in to live sync"), /* @__PURE__ */ React.createElement("p", { className: "empty" }, "Use the email and password of the user you added in Firebase. You only sign in once on each device."), sync.err ? /* @__PURE__ */ React.createElement("p", { className: "serr" }, sync.err) : null, /* @__PURE__ */ React.createElement("div", { className: "srow" }, /* @__PURE__ */ React.createElement("input", { type: "email", autoComplete: "username", "aria-label": "Email", placeholder: "Email", value: em, onChange: (e) => setEm(e.target.value) })), /* @__PURE__ */ React.createElement("div", { className: "srow" }, /* @__PURE__ */ React.createElement("input", { type: "password", autoComplete: "current-password", "aria-label": "Password", placeholder: "Password", value: pw, onChange: (e) => setPw(e.target.value) }), /* @__PURE__ */ React.createElement("button", { className: "btn gbtn", style: { "--ac": "var(--gr)" }, disabled: !em.trim() || !pw || s === "busy" }, s === "busy" ? "Signing in\u2026" : "Sign in")))) : null);
+}
 function SyncBar({ sync }) {
   const [open, setOpen] = useState(false);
   const [tok, setTok] = useState("");
@@ -1561,8 +1743,10 @@ function ModernLifePlanner() {
     return () => window.removeEventListener("claude:export", onExport);
   }, [st]);
   const canSync = typeof window !== "undefined" && !window.claude && typeof fetch === "function";
-  const sync = useGistSync(st, canSync ? setSt : () => {
-  });
+  const fbCfg = canSync && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey ? window.FIREBASE_CONFIG : null;
+  const sync = useGistSync(st, canSync && !fbCfg ? setSt : () => {
+  }, canSync && !fbCfg);
+  const live = useFireSync(st, setSt, fbCfg);
   const upd = (f) => setSt((s) => Object.assign({}, s, f(s)));
   const go = (view2, k) => {
     upd((s) => ({ view: view2, cur: k || s.cur }));
@@ -1610,7 +1794,7 @@ function ModernLifePlanner() {
   const props = { st, go, cur, today, toggle, setNote, setPri, setLine, setMoney, setWell, tickHabit, nameHabit, setTab, setCustom, setOffice };
   const Page = { today: Today, progress: Progress, calendar: Calendar, goals: Goals, projects: Projects, habits: Habits, well: Wellness, money: Money, notes: Notes, vision: Vision }[view];
   const yearDone = ALL.filter((i) => st.done[i.i]).length;
-  return /* @__PURE__ */ React.createElement("div", { className: "app " + (st.theme || "lagoon"), id: "planner" }, /* @__PURE__ */ React.createElement("style", null, CSS), /* @__PURE__ */ React.createElement("nav", { className: "side", "aria-label": "Planner" }, /* @__PURE__ */ React.createElement("div", { className: "brand" }, /* @__PURE__ */ React.createElement("span", { className: "logo" }, /* @__PURE__ */ React.createElement("i", null)), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("b", null, "Life Planner"), /* @__PURE__ */ React.createElement("small", { className: "cap" }, "2027 \xB7 RKM"))), NAV.map(([v, n, ic]) => /* @__PURE__ */ React.createElement("button", { key: v, className: cx("nv", view === v && "on"), "aria-current": view === v ? "page" : void 0, onClick: () => go(v, v === "today" && inRange(today) ? today : null) }, /* @__PURE__ */ React.createElement(Icon, { n: ic }), n)), /* @__PURE__ */ React.createElement("div", { className: "sidefoot" }, /* @__PURE__ */ React.createElement("span", { className: "cap" }, "Theme"), /* @__PURE__ */ React.createElement("div", { className: "themes" }, THEMES.map(([t, n, bg]) => /* @__PURE__ */ React.createElement("button", { key: t, className: (st.theme || "lagoon") === t ? "on" : "", style: { background: bg }, "aria-label": n + " theme", "aria-pressed": (st.theme || "lagoon") === t, onClick: () => setTab("theme", t) }))), /* @__PURE__ */ React.createElement("div", { className: "pbar" }, /* @__PURE__ */ React.createElement("span", { className: "cap" }, "Year"), /* @__PURE__ */ React.createElement("span", null, pct(yearDone, ALL.length), "%"), /* @__PURE__ */ React.createElement("span", { className: "bar" }, /* @__PURE__ */ React.createElement("i", { style: { width: pct(yearDone, ALL.length) + "%", background: "linear-gradient(90deg,var(--dsa),var(--gr))", boxShadow: "0 0 10px var(--gr)" } }))), /* @__PURE__ */ React.createElement("span", { className: "empty", style: { fontSize: 13 } }, yearDone, " of ", ALL.length, " tasks ticked"))), /* @__PURE__ */ React.createElement("main", { className: "main" }, canSync ? /* @__PURE__ */ React.createElement(SyncBar, { sync }) : null, /* @__PURE__ */ React.createElement("div", { className: "pagein", key: view + (view === "calendar" ? st.cal : view === "goals" ? st.gtab : "") }, /* @__PURE__ */ React.createElement(Page, { ...props })), /* @__PURE__ */ React.createElement("p", { className: "fine" }, canSync && sync.status !== "off" ? "Everything you tick or type here syncs through your GitHub gist, separate from your three original trackers." : "Everything you tick or type here is saved in this browser only, separate from your three original trackers.")));
+  return /* @__PURE__ */ React.createElement("div", { className: "app " + (st.theme || "lagoon"), id: "planner" }, /* @__PURE__ */ React.createElement("style", null, CSS), /* @__PURE__ */ React.createElement("nav", { className: "side", "aria-label": "Planner" }, /* @__PURE__ */ React.createElement("div", { className: "brand" }, /* @__PURE__ */ React.createElement("span", { className: "logo" }, /* @__PURE__ */ React.createElement("i", null)), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("b", null, "Life Planner"), /* @__PURE__ */ React.createElement("small", { className: "cap" }, "2027 \xB7 RKM"))), NAV.map(([v, n, ic]) => /* @__PURE__ */ React.createElement("button", { key: v, className: cx("nv", view === v && "on"), "aria-current": view === v ? "page" : void 0, onClick: () => go(v, v === "today" && inRange(today) ? today : null) }, /* @__PURE__ */ React.createElement(Icon, { n: ic }), n)), /* @__PURE__ */ React.createElement("div", { className: "sidefoot" }, /* @__PURE__ */ React.createElement("span", { className: "cap" }, "Theme"), /* @__PURE__ */ React.createElement("div", { className: "themes" }, THEMES.map(([t, n, bg]) => /* @__PURE__ */ React.createElement("button", { key: t, className: (st.theme || "lagoon") === t ? "on" : "", style: { background: bg }, "aria-label": n + " theme", "aria-pressed": (st.theme || "lagoon") === t, onClick: () => setTab("theme", t) }))), /* @__PURE__ */ React.createElement("div", { className: "pbar" }, /* @__PURE__ */ React.createElement("span", { className: "cap" }, "Year"), /* @__PURE__ */ React.createElement("span", null, pct(yearDone, ALL.length), "%"), /* @__PURE__ */ React.createElement("span", { className: "bar" }, /* @__PURE__ */ React.createElement("i", { style: { width: pct(yearDone, ALL.length) + "%", background: "linear-gradient(90deg,var(--dsa),var(--gr))", boxShadow: "0 0 10px var(--gr)" } }))), /* @__PURE__ */ React.createElement("span", { className: "empty", style: { fontSize: 13 } }, yearDone, " of ", ALL.length, " tasks ticked"))), /* @__PURE__ */ React.createElement("main", { className: "main" }, fbCfg ? /* @__PURE__ */ React.createElement(FireBar, { sync: live }) : canSync ? /* @__PURE__ */ React.createElement(SyncBar, { sync }) : null, /* @__PURE__ */ React.createElement("div", { className: "pagein", key: view + (view === "calendar" ? st.cal : view === "goals" ? st.gtab : "") }, /* @__PURE__ */ React.createElement(Page, { ...props })), /* @__PURE__ */ React.createElement("p", { className: "fine" }, fbCfg && live.status === "live" ? "Everything you tick or type here syncs live through your Firebase project, separate from your three original trackers." : canSync && !fbCfg && sync.status !== "off" ? "Everything you tick or type here syncs through your GitHub gist, separate from your three original trackers." : "Everything you tick or type here is saved in this browser only, separate from your three original trackers.")));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/* @__PURE__ */ React.createElement(ModernLifePlanner, null));
 </script>
