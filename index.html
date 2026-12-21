@@ -1359,7 +1359,7 @@ const writeMeta = (m) => {
   }
 };
 async function gh(token, path, opt = {}) {
-  const r = await fetch(GH + path, Object.assign({}, opt, { headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "Content-Type": "application/json" } }));
+  const r = await fetch(GH + path, Object.assign({ cache: "no-store" }, opt, { headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "Content-Type": "application/json" } }));
   if (r.status === 401) throw new Error("token");
   if (r.status === 403 || r.status === 404) throw new Error("access");
   if (!r.ok) throw new Error("http");
@@ -1370,7 +1370,7 @@ const readGist = async (token, id) => {
   const f = g.files && g.files[GFILE];
   if (!f) throw new Error("access");
   let txt = f.content;
-  if (f.truncated) txt = await (await fetch(f.raw_url)).text();
+  if (f.truncated) txt = await (await fetch(f.raw_url, { cache: "no-store" })).text();
   return JSON.parse(txt);
 };
 const fmtTime = (t) => t ? new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
@@ -1417,9 +1417,18 @@ function useGistSync(st, setSt) {
       fail(e);
     }
   };
+  const busy = useRef(false);
   const pull = async () => {
     const m = meta.current;
-    if (!m.gist || !m.token) return;
+    if (!m.gist || !m.token || busy.current) return;
+    busy.current = true;
+    try {
+      await pullOnce(m);
+    } finally {
+      busy.current = false;
+    }
+  };
+  const pullOnce = async (m) => {
     try {
       const remote = await readGist(m.token, m.gist);
       if ((remote.savedAt || 0) > (m.changed || 0)) apply(remote);
@@ -1441,7 +1450,7 @@ function useGistSync(st, setSt) {
     if (json === lastSent.current) return void 0;
     save({ changed: Date.now() });
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => push(payloadOf(st)), 1500);
+    timer.current = setTimeout(() => push(payloadOf(st)), 500);
     return () => clearTimeout(timer.current);
   }, [st]);
   useEffect(() => {
@@ -1452,12 +1461,16 @@ function useGistSync(st, setSt) {
     };
     document.addEventListener("visibilitychange", vis);
     window.addEventListener("online", pull);
+    window.addEventListener("focus", pull);
+    window.addEventListener("pageshow", pull);
     const iv = setInterval(() => {
       if (document.visibilityState === "visible") pull();
-    }, 6e4);
+    }, 8e3);
     return () => {
       document.removeEventListener("visibilitychange", vis);
       window.removeEventListener("online", pull);
+      window.removeEventListener("focus", pull);
+      window.removeEventListener("pageshow", pull);
       clearInterval(iv);
     };
   }, [status === "off"]);
