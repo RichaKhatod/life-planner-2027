@@ -604,6 +604,8 @@ background:radial-gradient(1200px 700px at 78% -10%,var(--glow1),transparent 60%
 .p-me{--c:var(--cream);--t:rgba(243,234,216,.10)}
 .linkbtn{border:0;background:transparent;color:var(--dsa);padding:4px 0 0 30px;font-size:13px;text-decoration:underline;text-underline-offset:3px;display:block}
 .redometa{color:var(--dim)}
+.sharebar{margin:-6px 0 16px;padding:10px 14px;border-radius:14px;border:1px solid var(--edge);background:var(--glass);font-size:13.5px;color:var(--dim)}.sharebar.live{border-color:var(--gr);color:var(--ink)}
+.who{margin-left:8px;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--cr);color:var(--cr)}.who.me{border-color:var(--dsa);color:var(--dsa)}
 .daylog{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}.daylog li{display:grid;gap:1px;padding:8px 12px;border:1px solid var(--edge);border-radius:12px;background:var(--glass)}.daylog .dl-n{font-weight:500}.daylog .dl-m{font-size:13px;color:var(--dim)}
 .task>.prereq,.task>.linkbtn{grid-column:2;padding-left:0}
 .prereq{margin:4px 0 2px;display:grid;gap:2px;font-size:13px;color:var(--dim);line-height:1.4}.prereq .cap{font-size:10.5px;color:var(--dsa)}.prereq b{color:var(--ink);font-weight:500}
@@ -1413,7 +1415,7 @@ function ProbLog({ st, today, setPlog }) {
     return nx ? /* @__PURE__ */ React.createElement("span", null, lbl(nx[1]), /* @__PURE__ */ React.createElement("small", { className: "redometa" }, " \xB7 ", dn, " of 3 done")) : /* @__PURE__ */ React.createElement("small", null, "All 3 redos done");
   })()), /* @__PURE__ */ React.createElement("td", null, /* @__PURE__ */ React.createElement("button", { className: "del", "aria-label": "Delete " + r.n, onClick: () => del(r.id) }, "\xD7"))))))) : /* @__PURE__ */ React.createElement("p", { className: "empty" }, "Nothing logged yet. Your first problem goes in on 1 January.")), pats.length ? /* @__PURE__ */ React.createElement("section", { className: "card" }, /* @__PURE__ */ React.createElement("h2", null, "By pattern"), /* @__PURE__ */ React.createElement("ul", { className: "patlist" }, pats.map(([p, v]) => /* @__PURE__ */ React.createElement("li", { key: p }, /* @__PURE__ */ React.createElement("span", null, p), /* @__PURE__ */ React.createElement("b", null, v[0]), /* @__PURE__ */ React.createElement("small", null, v[1], " alone"))))) : null);
 }
-function Money({ st, go, cur, today, setMoney, setNote }) {
+function Money({ st, go, cur, today, setMoney, setNote, share }) {
   const d = parse(cur), y = String(d.getFullYear()), m = d.getMonth();
   const mk = y + "-" + pad(m + 1);
   const mo = st.money[mk] || { inc: "", save: "", rows: [] };
@@ -1449,7 +1451,7 @@ function Money({ st, go, cur, today, setMoney, setNote }) {
   const add = (e) => {
     e.preventDefault();
     if (!n(amt)) return;
-    set({ log: log.concat([{ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), d: dayOk, a: String(n(amt)), w: what.trim() }]) });
+    set({ log: log.concat([{ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), d: dayOk, a: String(n(amt)), w: what.trim(), by: SHARE.me }]) });
     setAmt("");
     setWhat("");
   };
@@ -1462,7 +1464,7 @@ function Money({ st, go, cur, today, setMoney, setNote }) {
   months.unshift(["Dec\u2019", spentOf(st.money["2026-12"]), mk === "2026-12", true]);
   const spentDays = perDay.filter((v) => v > 0).length;
   const recent = log.slice().sort((p, q) => p.d < q.d ? 1 : p.d > q.d ? -1 : 0).slice(0, 8);
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Head, { title: "Monthly", em: "budget", sub: "Log what you spend each day. The charts fill in as you go.", right: /* @__PURE__ */ React.createElement(Stepper, { unit: "month", label: MONTH[m] + " " + y, prev: () => shift(-1), next: () => shift(1), canPrev: mk > "2026-12", canNext: mk < "2027-12" }) }), /* @__PURE__ */ React.createElement("div", { className: "grid g3", style: { marginBottom: 20 } }, /* @__PURE__ */ React.createElement("section", { className: "card stat" }, /* @__PURE__ */ React.createElement("span", null, "Income"), /* @__PURE__ */ React.createElement("input", { className: "ln", style: { fontSize: 28, fontWeight: 800 }, inputMode: "decimal", id: "mi-" + mk, "aria-label": "Income this month", placeholder: "\u20B90", value: mo.inc, onChange: (e) => set({ inc: e.target.value }) })), /* @__PURE__ */ React.createElement("section", { className: "card stat" }, /* @__PURE__ */ React.createElement("span", null, "Spent so far"), /* @__PURE__ */ React.createElement("b", null, fmt(ta)), /* @__PURE__ */ React.createElement("span", null, "of ", fmt(tp), " planned", spentDays ? " \xB7 about " + fmt(ta / spentDays) + " a spending day" : "")), /* @__PURE__ */ React.createElement("section", { className: "card stat" }, /* @__PURE__ */ React.createElement("span", null, "Left after spending"), /* @__PURE__ */ React.createElement("b", { style: { color: n(mo.inc) - ta < 0 ? "var(--cr)" : "var(--gr)" } }, fmt(n(mo.inc) - ta)), /* @__PURE__ */ React.createElement("span", null, "Savings goal ", /* @__PURE__ */ React.createElement("input", { className: "ln", style: { display: "inline", width: "7em" }, inputMode: "decimal", id: "ms-" + mk, "aria-label": "Savings goal", placeholder: "\u20B90", value: mo.save, onChange: (e) => set({ save: e.target.value }) })))), /* @__PURE__ */ React.createElement("div", { className: "grid g-main", style: { marginBottom: 20 } }, /* @__PURE__ */ React.createElement("section", { className: "card" }, /* @__PURE__ */ React.createElement("h2", null, "Daily spent", /* @__PURE__ */ React.createElement("small", null, MONTH[m], " ", y)), /* @__PURE__ */ React.createElement(SpendBars, { data: daily, fmt, h: 180 }), /* @__PURE__ */ React.createElement("form", { className: "addplan spendadd", onSubmit: add }, /* @__PURE__ */ React.createElement("select", { "aria-label": "Day", value: dayOk, onChange: (e) => setDay(e.target.value) }, days.map((k) => /* @__PURE__ */ React.createElement("option", { key: k, value: k }, lbl(k)))), /* @__PURE__ */ React.createElement("input", { inputMode: "decimal", "aria-label": "Amount spent", placeholder: "\u20B9 amount", value: amt, onChange: (e) => setAmt(e.target.value) }), /* @__PURE__ */ React.createElement("input", { "aria-label": "What it was for", placeholder: "What for (optional)", value: what, onChange: (e) => setWhat(e.target.value) }), /* @__PURE__ */ React.createElement("button", { className: "btn gbtn", type: "submit", disabled: !n(amt) }, /* @__PURE__ */ React.createElement(Icon, { n: "plus", size: 15 }), "Add")), recent.length ? /* @__PURE__ */ React.createElement("ul", { className: "spendlog" }, recent.map((e) => /* @__PURE__ */ React.createElement("li", { key: e.id }, /* @__PURE__ */ React.createElement("span", { className: "cap" }, lbl(e.d)), /* @__PURE__ */ React.createElement("span", null, e.w || "Spent"), /* @__PURE__ */ React.createElement("b", null, fmt(n(e.a))), /* @__PURE__ */ React.createElement("button", { className: "del", "aria-label": "Delete " + (e.w || "entry") + " on " + lbl(e.d), onClick: () => del(e.id) }, "\xD7")))) : /* @__PURE__ */ React.createElement("p", { className: "empty", style: { marginTop: 12 } }, "Nothing logged this month yet.")), /* @__PURE__ */ React.createElement("section", { className: "card" }, /* @__PURE__ */ React.createElement("h2", null, "Monthly spent", /* @__PURE__ */ React.createElement("small", null, "Dec 2026 and 2027")), /* @__PURE__ */ React.createElement(SpendBars, { data: months, fmt, h: 180 }), /* @__PURE__ */ React.createElement("p", { className: "empty", style: { marginTop: 12 } }, "A month with daily entries uses those. A month without them uses the Actual column of its spending plan."))), /* @__PURE__ */ React.createElement("div", { className: "grid g-main" }, /* @__PURE__ */ React.createElement("section", { className: "card" }, /* @__PURE__ */ React.createElement("h2", null, "Spending plan"), /* @__PURE__ */ React.createElement("div", { style: { overflowX: "auto" } }, /* @__PURE__ */ React.createElement("table", { className: "money" }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", null, /* @__PURE__ */ React.createElement("th", null, "Category"), /* @__PURE__ */ React.createElement("th", { className: "num" }, "Planned"), /* @__PURE__ */ React.createElement("th", { className: "num" }, "Actual"))), /* @__PURE__ */ React.createElement("tbody", null, rows.map((r, i) => /* @__PURE__ */ React.createElement("tr", { key: i }, /* @__PURE__ */ React.createElement("td", null, /* @__PURE__ */ React.createElement("input", { id: "mc-" + mk + i, "aria-label": "Category " + (i + 1), placeholder: i === 0 ? "Rent, food, travel\u2026" : "", value: r.c, onChange: (e) => setRow(i, "c", e.target.value) })), /* @__PURE__ */ React.createElement("td", null, /* @__PURE__ */ React.createElement("input", { className: "num", inputMode: "decimal", id: "mp-" + mk + i, "aria-label": "Planned " + (i + 1), value: r.p, onChange: (e) => setRow(i, "p", e.target.value) })), /* @__PURE__ */ React.createElement("td", null, /* @__PURE__ */ React.createElement("input", { className: "num", inputMode: "decimal", id: "ma-" + mk + i, "aria-label": "Actual " + (i + 1), value: r.a, onChange: (e) => setRow(i, "a", e.target.value) })))))))), /* @__PURE__ */ React.createElement("section", { className: "card" }, /* @__PURE__ */ React.createElement("h2", null, "Money notes"), /* @__PURE__ */ React.createElement(Note, { k: "mn-" + mk, st, setNote, h: 240 }))));
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Head, { title: "Monthly", em: "budget", sub: "Log what you spend each day. The charts fill in as you go.", right: /* @__PURE__ */ React.createElement(Stepper, { unit: "month", label: MONTH[m] + " " + y, prev: () => shift(-1), next: () => shift(1), canPrev: mk > "2026-12", canNext: mk < "2027-12" }) }), share && share !== "none" && share !== "off" ? /* @__PURE__ */ React.createElement("div", { className: cx("sharebar", share) }, share === "live" ? "Shared with " + SHARE.other + ": you both see and edit this page, live." : share === "rule" ? "Sharing with " + SHARE.other + " is built, but it waits for one rule in Firebase. Until then this page is yours only." : "Couldn't reach the shared Money page just now. Your changes are kept here and sync when it's back.") : null, /* @__PURE__ */ React.createElement("div", { className: "grid g3", style: { marginBottom: 20 } }, /* @__PURE__ */ React.createElement("section", { className: "card stat" }, /* @__PURE__ */ React.createElement("span", null, "Income"), /* @__PURE__ */ React.createElement("input", { className: "ln", style: { fontSize: 28, fontWeight: 800 }, inputMode: "decimal", id: "mi-" + mk, "aria-label": "Income this month", placeholder: "\u20B90", value: mo.inc, onChange: (e) => set({ inc: e.target.value }) })), /* @__PURE__ */ React.createElement("section", { className: "card stat" }, /* @__PURE__ */ React.createElement("span", null, "Spent so far"), /* @__PURE__ */ React.createElement("b", null, fmt(ta)), /* @__PURE__ */ React.createElement("span", null, "of ", fmt(tp), " planned", spentDays ? " \xB7 about " + fmt(ta / spentDays) + " a spending day" : "")), /* @__PURE__ */ React.createElement("section", { className: "card stat" }, /* @__PURE__ */ React.createElement("span", null, "Left after spending"), /* @__PURE__ */ React.createElement("b", { style: { color: n(mo.inc) - ta < 0 ? "var(--cr)" : "var(--gr)" } }, fmt(n(mo.inc) - ta)), /* @__PURE__ */ React.createElement("span", null, "Savings goal ", /* @__PURE__ */ React.createElement("input", { className: "ln", style: { display: "inline", width: "7em" }, inputMode: "decimal", id: "ms-" + mk, "aria-label": "Savings goal", placeholder: "\u20B90", value: mo.save, onChange: (e) => set({ save: e.target.value }) })))), /* @__PURE__ */ React.createElement("div", { className: "grid g-main", style: { marginBottom: 20 } }, /* @__PURE__ */ React.createElement("section", { className: "card" }, /* @__PURE__ */ React.createElement("h2", null, "Daily spent", /* @__PURE__ */ React.createElement("small", null, MONTH[m], " ", y)), /* @__PURE__ */ React.createElement(SpendBars, { data: daily, fmt, h: 180 }), /* @__PURE__ */ React.createElement("form", { className: "addplan spendadd", onSubmit: add }, /* @__PURE__ */ React.createElement("select", { "aria-label": "Day", value: dayOk, onChange: (e) => setDay(e.target.value) }, days.map((k) => /* @__PURE__ */ React.createElement("option", { key: k, value: k }, lbl(k)))), /* @__PURE__ */ React.createElement("input", { inputMode: "decimal", "aria-label": "Amount spent", placeholder: "\u20B9 amount", value: amt, onChange: (e) => setAmt(e.target.value) }), /* @__PURE__ */ React.createElement("input", { "aria-label": "What it was for", placeholder: "What for (optional)", value: what, onChange: (e) => setWhat(e.target.value) }), /* @__PURE__ */ React.createElement("button", { className: "btn gbtn", type: "submit", disabled: !n(amt) }, /* @__PURE__ */ React.createElement(Icon, { n: "plus", size: 15 }), "Add")), recent.length ? /* @__PURE__ */ React.createElement("ul", { className: "spendlog" }, recent.map((e) => /* @__PURE__ */ React.createElement("li", { key: e.id }, /* @__PURE__ */ React.createElement("span", { className: "cap" }, lbl(e.d)), /* @__PURE__ */ React.createElement("span", null, e.w || "Spent", e.by && share !== "none" ? /* @__PURE__ */ React.createElement("small", { className: cx("who", e.by === SHARE.me && "me") }, e.by) : null), /* @__PURE__ */ React.createElement("b", null, fmt(n(e.a))), /* @__PURE__ */ React.createElement("button", { className: "del", "aria-label": "Delete " + (e.w || "entry") + " on " + lbl(e.d), onClick: () => del(e.id) }, "\xD7")))) : /* @__PURE__ */ React.createElement("p", { className: "empty", style: { marginTop: 12 } }, "Nothing logged this month yet.")), /* @__PURE__ */ React.createElement("section", { className: "card" }, /* @__PURE__ */ React.createElement("h2", null, "Monthly spent", /* @__PURE__ */ React.createElement("small", null, "Dec 2026 and 2027")), /* @__PURE__ */ React.createElement(SpendBars, { data: months, fmt, h: 180 }), /* @__PURE__ */ React.createElement("p", { className: "empty", style: { marginTop: 12 } }, "A month with daily entries uses those. A month without them uses the Actual column of its spending plan."))), /* @__PURE__ */ React.createElement("div", { className: "grid g-main" }, /* @__PURE__ */ React.createElement("section", { className: "card" }, /* @__PURE__ */ React.createElement("h2", null, "Spending plan"), /* @__PURE__ */ React.createElement("div", { style: { overflowX: "auto" } }, /* @__PURE__ */ React.createElement("table", { className: "money" }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", null, /* @__PURE__ */ React.createElement("th", null, "Category"), /* @__PURE__ */ React.createElement("th", { className: "num" }, "Planned"), /* @__PURE__ */ React.createElement("th", { className: "num" }, "Actual"))), /* @__PURE__ */ React.createElement("tbody", null, rows.map((r, i) => /* @__PURE__ */ React.createElement("tr", { key: i }, /* @__PURE__ */ React.createElement("td", null, /* @__PURE__ */ React.createElement("input", { id: "mc-" + mk + i, "aria-label": "Category " + (i + 1), placeholder: i === 0 ? "Rent, food, travel\u2026" : "", value: r.c, onChange: (e) => setRow(i, "c", e.target.value) })), /* @__PURE__ */ React.createElement("td", null, /* @__PURE__ */ React.createElement("input", { className: "num", inputMode: "decimal", id: "mp-" + mk + i, "aria-label": "Planned " + (i + 1), value: r.p, onChange: (e) => setRow(i, "p", e.target.value) })), /* @__PURE__ */ React.createElement("td", null, /* @__PURE__ */ React.createElement("input", { className: "num", inputMode: "decimal", id: "ma-" + mk + i, "aria-label": "Actual " + (i + 1), value: r.a, onChange: (e) => setRow(i, "a", e.target.value) })))))))), /* @__PURE__ */ React.createElement("section", { className: "card" }, /* @__PURE__ */ React.createElement("h2", null, "Money notes"), /* @__PURE__ */ React.createElement(Note, { k: "mn-" + mk, st, setNote, h: 240 }))));
 }
 function Notes({ st, setNote }) {
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Head, { title: "Notes &", em: "ideas", sub: "Capture ideas quickly." }), /* @__PURE__ */ React.createElement("div", { className: "grid g-main" }, /* @__PURE__ */ React.createElement("section", { className: "card" }, /* @__PURE__ */ React.createElement("h2", null, "Brain dump"), /* @__PURE__ */ React.createElement(Note, { k: "nb-dump", st, setNote, h: 420 })), /* @__PURE__ */ React.createElement("div", { className: "grid", style: { alignContent: "start" } }, /* @__PURE__ */ React.createElement("section", { className: "card" }, /* @__PURE__ */ React.createElement("h2", null, "Things to learn next"), /* @__PURE__ */ React.createElement(Note, { k: "nb-learn", st, setNote, h: 170 })), /* @__PURE__ */ React.createElement("section", { className: "card" }, /* @__PURE__ */ React.createElement("h2", null, "Ideas"), /* @__PURE__ */ React.createElement(Note, { k: "nb-ideas", st, setNote, h: 170 })))));
@@ -1661,6 +1663,114 @@ function useGistSync(st, setSt, enabled = true) {
 const FB_V = "10.14.1";
 const fbImport = (m) => window.__fbmock ? Promise.resolve(window.__fbmock[m]) : new Function("u", "return import(u)")("https://www.gstatic.com/firebasejs/" + FB_V + "/firebase-" + m + ".js");
 const FB_LS = "modern-life-planner-2027-fb";
+const SHARE = { id: "rkm-nikhil", me: "RKM", other: "Nikhil" };
+const SHARE_LS = "modern-life-planner-2027-share";
+function mergeMoney(a, b) {
+  const out = Object.assign({}, a || {});
+  for (const [mk, bm] of Object.entries(b || {})) {
+    const am = out[mk];
+    if (!am) {
+      out[mk] = bm;
+      continue;
+    }
+    const ids = new Set((am.log || []).map((e) => e.id));
+    const log = (am.log || []).concat((bm.log || []).filter((e) => !ids.has(e.id)));
+    const rows = (am.rows || []).slice();
+    const have = new Set(rows.filter((r) => r && r.c).map((r) => r.c.trim().toLowerCase()));
+    for (const r of bm.rows || []) {
+      if (!r || !(r.c || r.p || r.a) || have.has((r.c || "").trim().toLowerCase())) continue;
+      let i = rows.findIndex((x) => !x || !(x.c || x.p || x.a));
+      if (i < 0) i = rows.length;
+      rows[i] = r;
+    }
+    out[mk] = Object.assign({}, am, { inc: am.inc || bm.inc || "", save: am.save || bm.save || "", rows, log });
+  }
+  return out;
+}
+function useSharedMoney(fb, user, st, setSt) {
+  const [state, setState] = useState("off");
+  const ref = useRef(null), last = useRef(null), timer = useRef(null), un = useRef(() => {
+  });
+  const stRef = useRef(st);
+  stRef.current = st;
+  const put = async (money) => {
+    const f = fb.current;
+    if (!f || !ref.current) return;
+    const json = JSON.stringify(money || {});
+    if (json === last.current) return;
+    last.current = json;
+    try {
+      await f.fs.setDoc(ref.current, { savedAt: Date.now(), json, by: SHARE.me });
+      setState("live");
+    } catch (e) {
+      last.current = null;
+      setState(/permission/i.test(e && e.code || "") ? "rule" : "error");
+    }
+  };
+  useEffect(() => {
+    un.current();
+    un.current = () => {
+    };
+    const f = fb.current;
+    if (!user || !f) {
+      ref.current = null;
+      setState("off");
+      return void 0;
+    }
+    let dead = false;
+    ref.current = f.fs.doc(f.db, "sharedMoney", SHARE.id);
+    (async () => {
+      try {
+        const snap = await f.fs.getDoc(ref.current);
+        if (dead) return;
+        const linked = (() => {
+          try {
+            return localStorage.getItem(SHARE_LS) === SHARE.id;
+          } catch (e) {
+            return false;
+          }
+        })();
+        const mine2 = stRef.current.money || {};
+        let money = mine2;
+        if (snap.exists()) {
+          const remote = JSON.parse(snap.data().json || "{}");
+          money = linked ? remote : mergeMoney(remote, mine2);
+          last.current = snap.data().json;
+        }
+        try {
+          localStorage.setItem(SHARE_LS, SHARE.id);
+        } catch (e) {
+        }
+        if (JSON.stringify(money) !== JSON.stringify(mine2)) setSt((s) => Object.assign({}, s, { money }));
+        if (!snap.exists() || JSON.stringify(money) !== last.current) await put(money);
+        else setState("live");
+        un.current = f.fs.onSnapshot(ref.current, (sn) => {
+          if (!sn.exists() || sn.metadata.hasPendingWrites) return;
+          const r = sn.data();
+          if (r.json === last.current) return;
+          last.current = r.json;
+          setSt((s) => Object.assign({}, s, { money: JSON.parse(r.json || "{}") }));
+          setState("live");
+        }, (e) => setState(/permission/i.test(e && e.code || "") ? "rule" : "error"));
+      } catch (e) {
+        setState(/permission/i.test(e && e.code || "") ? "rule" : "error");
+      }
+    })();
+    return () => {
+      dead = true;
+      un.current();
+    };
+  }, [user]);
+  useEffect(() => {
+    if (state !== "live") return void 0;
+    const json = JSON.stringify(st.money || {});
+    if (json === last.current) return void 0;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => put(stRef.current.money), 300);
+    return () => clearTimeout(timer.current);
+  }, [st.money, state]);
+  return state;
+}
 function useFireSync(st, setSt, cfg) {
   const fb = useRef(null);
   const ref = useRef(null);
@@ -1823,7 +1933,8 @@ function useFireSync(st, setSt, cfg) {
     setStatus("live");
     listen();
   };
-  return { status, user, when, err, choice, signIn, signOut, resolve };
+  const share = useSharedMoney(fb, status === "live" ? user : null, st, setSt);
+  return { status, user, when, err, choice, signIn, signOut, resolve, share };
 }
 function FireBar({ sync }) {
   const [open, setOpen] = useState(false);
@@ -1926,7 +2037,8 @@ function ModernLifePlanner() {
     return { habits: Object.assign({}, s.habits, { names: n }) };
   });
   const view = NAV.some(([v]) => v === st.view) ? st.view : "today";
-  const props = { st, go, cur, today, toggle, setNote, setPri, setLine, setMoney, setWell, tickHabit, nameHabit, setTab, setCustom, setOffice, setPlog };
+  const share = fbCfg ? live.share : "none";
+  const props = { st, go, cur, today, toggle, setNote, setPri, setLine, setMoney, setWell, tickHabit, nameHabit, setTab, setCustom, setOffice, setPlog, share };
   const Page = { today: Today, log: ProbLog, progress: Progress, calendar: Calendar, goals: Goals, projects: Projects, habits: Habits, well: Wellness, money: Money, notes: Notes, vision: Vision }[view];
   const yearDone = ALL.filter((i) => st.done[i.i]).length;
   return /* @__PURE__ */ React.createElement("div", { className: "app " + (st.theme || "lagoon"), id: "planner" }, /* @__PURE__ */ React.createElement("style", null, CSS), /* @__PURE__ */ React.createElement("nav", { className: "side", "aria-label": "Planner" }, /* @__PURE__ */ React.createElement("div", { className: "brand" }, /* @__PURE__ */ React.createElement("span", { className: "logo" }, /* @__PURE__ */ React.createElement("i", null)), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("b", null, "Life Planner"), /* @__PURE__ */ React.createElement("small", { className: "cap" }, "2027 \xB7 RKM"))), NAV.map(([v, n, ic]) => /* @__PURE__ */ React.createElement("button", { key: v, className: cx("nv", view === v && "on"), "aria-current": view === v ? "page" : void 0, onClick: () => go(v, v === "today" && inRange(today) ? today : null) }, /* @__PURE__ */ React.createElement(Icon, { n: ic }), n)), /* @__PURE__ */ React.createElement("div", { className: "sidefoot" }, /* @__PURE__ */ React.createElement("span", { className: "cap" }, "Theme"), /* @__PURE__ */ React.createElement("div", { className: "themes" }, THEMES.map(([t, n, bg]) => /* @__PURE__ */ React.createElement("button", { key: t, className: (st.theme || "lagoon") === t ? "on" : "", style: { background: bg }, "aria-label": n + " theme", "aria-pressed": (st.theme || "lagoon") === t, onClick: () => setTab("theme", t) }))), /* @__PURE__ */ React.createElement("div", { className: "pbar" }, /* @__PURE__ */ React.createElement("span", { className: "cap" }, "Year"), /* @__PURE__ */ React.createElement("span", null, pct(yearDone, ALL.length), "%"), /* @__PURE__ */ React.createElement("span", { className: "bar" }, /* @__PURE__ */ React.createElement("i", { style: { width: pct(yearDone, ALL.length) + "%", background: "linear-gradient(90deg,var(--dsa),var(--gr))", boxShadow: "0 0 10px var(--gr)" } }))), /* @__PURE__ */ React.createElement("span", { className: "empty", style: { fontSize: 13 } }, yearDone, " of ", ALL.length, " tasks ticked"))), /* @__PURE__ */ React.createElement("main", { className: "main" }, fbCfg ? /* @__PURE__ */ React.createElement(FireBar, { sync: live }) : canSync ? /* @__PURE__ */ React.createElement(SyncBar, { sync }) : null, /* @__PURE__ */ React.createElement("div", { className: "pagein", key: view + (view === "calendar" ? st.cal : view === "goals" ? st.gtab : "") }, /* @__PURE__ */ React.createElement(Page, { ...props })), /* @__PURE__ */ React.createElement("p", { className: "fine" }, fbCfg && live.status === "live" ? "Everything you tick or type here syncs live through your Firebase project, separate from your three original trackers." : canSync && !fbCfg && sync.status !== "off" ? "Everything you tick or type here syncs through your GitHub gist, separate from your three original trackers." : "Everything you tick or type here is saved in this browser only, separate from your three original trackers.")));
